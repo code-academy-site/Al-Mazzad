@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>مزاد اللاعبين</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --pitch:#0b3d2e;
+    --pitch-dark:#082a20;
+    --floodlight:#f5f3ea;
+    --gold:#d4af37;
+    --navy:#16232b;
+    --navy-2:#1f333d;
+    --danger:#e6484f;
+    --ok:#3fae6a;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:'Tajawal',sans-serif;
+    background:
+      radial-gradient(circle at 20% 10%, rgba(212,175,55,.08), transparent 40%),
+      linear-gradient(180deg,var(--pitch-dark),var(--pitch) 40%, var(--pitch-dark));
+    color:var(--floodlight);
+    min-height:100vh;
+    overflow-x:hidden;
+  }
+  .stripes{
+    position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.05;
+    background:repeating-linear-gradient(90deg,#fff 0 60px, transparent 60px 120px);
+  }
+  .wrap{position:relative;z-index:1;max-width:960px;margin:0 auto;padding:20px 16px 60px;min-height:100vh;display:flex;flex-direction:column}
+  .app-title{
+    text-align:center;font-weight:900;font-size:clamp(26px,6vw,40px);
+    letter-spacing:1px;margin:10px 0 4px;
+    background:linear-gradient(90deg,var(--gold),#fff2c2,var(--gold));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .app-sub{text-align:center;color:#c9d8ce;font-size:14px;margin-bottom:26px}
+  .screen{display:none;flex:1;flex-direction:column}
+  .screen.active{display:flex}
+
+  /* mode cards */
+  .modes{display:grid;grid-template-columns:1fr;gap:14px;max-width:520px;margin:0 auto;width:100%}
+  @media(min-width:640px){.modes{grid-template-columns:1fr 1fr 1fr}}
+  .mode-card{
+    background:linear-gradient(160deg,var(--navy-2),var(--navy));
+    border:1px solid rgba(212,175,55,.25);
+    border-radius:16px;padding:20px 16px;cursor:pointer;
+    transition:transform .15s ease, border-color .15s ease;
+    text-align:center;
+  }
+  .mode-card:hover{transform:translateY(-4px);border-color:var(--gold)}
+  .mode-card .emoji{font-size:34px;display:block;margin-bottom:8px}
+  .mode-card h3{font-size:17px;margin-bottom:6px;color:#fff}
+  .mode-card p{font-size:12.5px;color:#aebcb5;line-height:1.5}
+  .mode-card .price{margin-top:10px;display:inline-block;font-weight:700;color:var(--gold);font-size:13px}
+
+  .backbtn{
+    align-self:flex-start;background:none;border:1px solid rgba(255,255,255,.2);
+    color:#dfe6e2;padding:8px 16px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:13px;margin-bottom:18px;
+  }
+  .backbtn:hover{border-color:var(--gold);color:var(--gold)}
+
+  /* lobby */
+  .lobby{max-width:420px;margin:20px auto 0;width:100%;text-align:center}
+  .lobby h2{margin-bottom:22px;font-size:20px}
+  .big-btn{
+    display:block;width:100%;padding:16px;margin-bottom:14px;border:none;border-radius:14px;
+    font-family:inherit;font-size:16px;font-weight:700;cursor:pointer;
+    background:linear-gradient(160deg,var(--gold),#b8912b);color:#1c1400;
+    box-shadow:0 6px 18px rgba(212,175,55,.25);
+  }
+  .big-btn.secondary{background:linear-gradient(160deg,#2c4c3f,#1a3128);color:#fff;box-shadow:none;border:1px solid rgba(255,255,255,.15)}
+  .big-btn:active{transform:scale(.98)}
+  input.name-input, input.code-input{
+    width:100%;padding:14px;border-radius:12px;border:1px solid rgba(255,255,255,.2);
+    background:rgba(255,255,255,.06);color:#fff;font-family:inherit;font-size:16px;margin-bottom:14px;
+    text-align:center;
+  }
+  input.code-input{letter-spacing:6px;font-weight:900;font-size:22px;text-transform:uppercase}
+  .room-code-box{
+    background:rgba(212,175,55,.1);border:2px dashed var(--gold);border-radius:14px;
+    padding:20px;margin:16px 0;
+  }
+  .room-code-box .code{font-size:34px;font-weight:900;letter-spacing:10px;color:var(--gold)}
+  .waiting-dots{margin-top:10px;color:#c9d8ce;font-size:13px}
+  .err-msg{color:var(--danger);font-size:13px;margin-bottom:10px;min-height:16px}
+
+  /* game screen */
+  .game-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px}
+  .slot-progress{font-size:12px;color:#aebcb5;background:rgba(0,0,0,.25);padding:6px 12px;border-radius:20px}
+  .exit-btn{background:none;border:none;color:#e6a3a3;font-size:12px;cursor:pointer;text-decoration:underline}
+
+  .pitches{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .pitch{
+    border-radius:14px;padding:12px 10px;position:relative;overflow:hidden;
+    background:linear-gradient(160deg,#123d2a,#0d2c1e);
+    border:1px solid rgba(255,255,255,.08);
+    min-height:120px;
+  }
+  .pitch.turn-active{border-color:var(--gold);box-shadow:0 0 0 2px rgba(212,175,55,.4) inset}
+  .pitch .pname{font-weight:900;font-size:15px;text-align:center;margin-bottom:4px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pitch .pbudget{text-align:center;font-size:13px;color:var(--gold);font-weight:700;margin-bottom:6px}
+  .pitch .squad-mini{display:flex;flex-wrap:wrap;gap:4px;justify-content:center}
+  .mini-chip{
+    background:rgba(255,255,255,.08);border-radius:6px;padding:3px 6px;font-size:10px;color:#dfe6e2;
+    border:1px solid rgba(255,255,255,.1);
+  }
+
+  .auction-card{
+    background:linear-gradient(160deg,var(--navy-2),var(--navy));
+    border:1px solid rgba(212,175,55,.3);border-radius:18px;padding:18px;text-align:center;
+    margin-bottom:14px;
+  }
+  .pos-badge{
+    display:inline-block;background:var(--gold);color:#1c1400;font-weight:900;font-size:11px;
+    padding:4px 12px;border-radius:20px;margin-bottom:10px;letter-spacing:1px;
+  }
+  .player-card{
+    background:linear-gradient(160deg,#22394a,#152531);
+    border:2px solid rgba(212,175,55,.5);border-radius:16px;
+    padding:18px;margin:0 auto 12px;max-width:220px;
+  }
+  .player-card .jersey{font-size:40px;margin-bottom:6px}
+  .player-card .pname{font-size:19px;font-weight:900;color:#fff;margin-bottom:4px}
+  .player-card .rating{font-size:13px;color:var(--gold);font-weight:700}
+  .bid-info{display:flex;justify-content:space-around;margin:14px 0;flex-wrap:wrap;gap:10px}
+  .bid-info .box{text-align:center}
+  .bid-info .lbl{font-size:11px;color:#aebcb5;margin-bottom:2px}
+  .bid-info .val{font-size:18px;font-weight:900;color:#fff}
+  .bid-info .val.gold{color:var(--gold)}
+
+  .timer-wrap{height:8px;background:rgba(255,255,255,.1);border-radius:6px;overflow:hidden;margin:10px 0 16px}
+  .timer-bar{height:100%;background:linear-gradient(90deg,var(--ok),var(--gold));width:100%;transition:width 1s linear}
+  .timer-bar.danger{background:var(--danger)}
+
+  .turn-msg{font-size:14px;font-weight:700;margin-bottom:10px;color:#fff}
+  .turn-msg.mine{color:var(--gold)}
+
+  .bid-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+  .bid-btn{
+    padding:12px 16px;border-radius:12px;border:none;font-family:inherit;font-weight:800;font-size:14px;
+    cursor:pointer;background:linear-gradient(160deg,var(--gold),#b8912b);color:#1c1400;min-width:78px;
+  }
+  .bid-btn:disabled{opacity:.35;cursor:not-allowed}
+  .pass-btn{
+    padding:12px 18px;border-radius:12px;border:1px solid var(--danger);background:none;color:var(--danger);
+    font-family:inherit;font-weight:800;cursor:pointer;font-size:14px;
+  }
+  .pass-btn:disabled{opacity:.3;cursor:not-allowed}
+  .waiting-note{color:#aebcb5;font-size:13px;margin-top:8px}
+
+  .log-box{
+    background:rgba(0,0,0,.25);border-radius:12px;padding:10px 14px;font-size:12px;color:#c9d8ce;
+    max-height:110px;overflow-y:auto;margin-top:auto;
+  }
+  .log-box div{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+
+  /* modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;
+    z-index:50;padding:20px;
+  }
+  .modal-overlay.active{display:flex}
+  .modal-box{
+    background:linear-gradient(160deg,var(--navy-2),var(--navy));border:1px solid var(--gold);
+    border-radius:18px;padding:24px;max-width:340px;width:100%;text-align:center;
+  }
+  .modal-box h3{margin-bottom:10px;font-size:18px}
+  .modal-box p{font-size:13px;color:#c9d8ce;margin-bottom:18px;line-height:1.6}
+  .modal-actions{display:flex;flex-direction:column;gap:10px}
+
+  /* results */
+  .result-header{text-align:center;margin-bottom:16px}
+  .result-header .trophy{font-size:48px}
+  .winner-name{font-size:24px;font-weight:900;color:var(--gold);margin:6px 0}
+  .ai-text{background:rgba(0,0,0,.25);border-radius:14px;padding:16px;font-size:14px;line-height:1.8;margin-bottom:16px}
+  .squads-final{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
+  .squad-col{background:rgba(255,255,255,.04);border-radius:12px;padding:12px}
+  .squad-col h4{text-align:center;margin-bottom:8px;font-size:14px}
+  .squad-col .row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+</style>
+</head>
+<body>
+<div class="stripes"></div>
+<div class="wrap">
+  <div class="app-title">مزاد اللاعبين</div>
+  <div class="app-sub">اعمل روم مع صحابك وزايدوا على أفضل التشكيلة</div>
+
+  <!-- HOME: mode select -->
+  <div class="screen active" id="screen-home">
+    <div class="modes">
+      <div class="mode-card" data-mode="eleven">
+        <span class="emoji">🥅</span>
+        <h3>مزاد الـ11 لاعب</h3>
+        <p>زايد وكوّن تشكيلة كاملة 4-3-3 من الحارس للمهاجم</p>
+        <span class="price">200 مليون</span>
+      </div>
+      <div class="mode-card" data-mode="five">
+        <span class="emoji">⭐</span>
+        <h3>مزاد أفضل خماسي</h3>
+        <p>اختار أقوى 5 لاعبين ممكن تجمعهم في فريقك</p>
+        <span class="price">100 مليون</span>
+      </div>
+      <div class="mode-card" data-mode="bench">
+        <span class="emoji">🏆</span>
+        <h3>مزاد 11 + الدكة</h3>
+        <p>تشكيلة أساسية كاملة زائد 7 بدلاء على الدكة</p>
+        <span class="price">1 مليار</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- LOBBY: create or join -->
+  <div class="screen" id="screen-lobby">
+    <button class="backbtn" id="lobby-back">◀ رجوع</button>
+    <div class="lobby" id="lobby-choice">
+      <h2 id="lobby-mode-title"></h2>
+      <input class="name-input" id="input-name" placeholder="اكتب اسمك" maxlength="16">
+      <div class="err-msg" id="lobby-err"></div>
+      <button class="big-btn" id="btn-create-room">🎮 اعمل روم</button>
+      <button class="big-btn secondary" id="btn-show-join">🔑 انضم لروم</button>
+      <div id="join-box" style="display:none;margin-top:10px">
+        <input class="code-input" id="input-code" placeholder="كود الروم" maxlength="5">
+        <button class="big-btn" id="btn-join-room">دخول</button>
+      </div>
+    </div>
+
+    <div class="lobby" id="lobby-waiting" style="display:none">
+      <h2>الروم جاهز!</h2>
+      <div class="room-code-box">
+        <div style="font-size:13px;color:#c9d8ce;margin-bottom:8px">شارك الكود ده مع صاحبك</div>
+        <div class="code" id="display-room-code">-----</div>
+      </div>
+      <div class="waiting-dots" id="waiting-text">في انتظار انضمام صاحبك…</div>
+      <button class="big-btn" id="btn-start-game" style="display:none;margin-top:16px">ابدأ المزاد 🚀</button>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="screen" id="screen-game">
+    <div class="game-top">
+      <div class="slot-progress" id="slot-progress">السلوت 1 / 11</div>
+      <button class="exit-btn" id="btn-exit">مغادرة الروم</button>
+    </div>
+
+    <div class="pitches">
+      <div class="pitch" id="pitch-host">
+        <div class="pname" id="host-name">-</div>
+        <div class="pbudget" id="host-budget">-</div>
+        <div class="squad-mini" id="host-squad"></div>
+      </div>
+      <div class="pitch" id="pitch-guest">
+        <div class="pname" id="guest-name">-</div>
+        <div class="pbudget" id="guest-budget">-</div>
+        <div class="squad-mini" id="guest-squad"></div>
+      </div>
+    </div>
+
+    <div class="auction-card">
+      <div class="pos-badge" id="slot-pos-badge">مركز</div>
+      <div class="player-card">
+        <div class="jersey">👕</div>
+        <div class="pname" id="auc-player-name">-</div>
+        <div class="rating" id="auc-player-rating">-</div>
+      </div>
+      <div class="bid-info">
+        <div class="box"><div class="lbl">أعلى مزايدة</div><div class="val gold" id="auc-highbid">-</div></div>
+        <div class="box"><div class="lbl">صاحب المزايدة</div><div class="val" id="auc-highbidder">-</div></div>
+      </div>
+      <div class="timer-wrap"><div class="timer-bar" id="timer-bar"></div></div>
+      <div class="turn-msg" id="turn-msg">-</div>
+      <div class="bid-actions" id="bid-actions"></div>
+      <div class="waiting-note" id="waiting-note" style="display:none">استنى دور صاحبك…</div>
+    </div>
+
+    <div class="log-box" id="log-box"></div>
+  </div>
+
+  <!-- RESULTS -->
+  <div class="screen" id="screen-results">
+    <div class="result-header">
+      <div class="trophy">🏆</div>
+      <div>الذكاء الاصطناعي حلل التشكيلتين</div>
+      <div class="winner-name" id="winner-name">-</div>
+    </div>
+    <div class="ai-text" id="ai-text"></div>
+    <div class="squads-final" id="squads-final"></div>
+    <button class="big-btn" id="btn-new-game">🔄 لعبة جديدة</button>
+  </div>
+</div>
+
+<!-- decision modal (take or hidden player) -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal-box">
+    <h3 id="modal-title">مبروك، فزت باللاعب!</h3>
+    <p id="modal-text"></p>
+    <div class="modal-actions">
+      <button class="big-btn" id="modal-take">خد اللاعب ✅</button>
+      <button class="big-btn secondary" id="modal-hidden">لاعب خفي مفاجئ 🎲</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============ PLAYER DATABASE ============ */
+const POOL = {
+  GK: [
+    ["يوشين",95],["بوفون",93],["كاسياس",91],["أوبلاك",91],["نوير",90],["فان دير سار",88],
+    ["كورتوا",89],["أليسون",89],["تير شتيجن",88],["سيتش",87],["دوناروما",87],["إيدرسون",87],
+    ["لوريس",85],["نافاس",85],["كيبا",78]
+  ],
+  DF: [
+    ["مالديني",94],["بيكنباور",93],["راموس",90],["فان دايك",90],["باريزي",91],["كانافارو",90],
+    ["بويول",88],["روبرتو كارلوس",89],["كافو",88],["مارسيلو",87],["تشيليني",89],["بيكيه",87],
+    ["بونوتشي",87],["دانى ألفيش",87],["تياجو سيلفا",88],["ألابا",86],["حكيمي",85],["ماركينيوس",86],
+    ["ميليتاو",84],["ألكسندر أرنولد",85]
+  ],
+  MF: [
+    ["زيدان",95],["تشافي",92],["إنييستا",92],["بيرلو",91],["دي بروين",91],["مودريتش",90],
+    ["كروس",90],["جيرارد",89],["شولز",89],["لامبارد",88],["فييرا",88],["كانتي",87],
+    ["كاسيميرو",87],["بوسكيتس",87],["فيراتي",86],["جوندوجان",86],["برونو فرنانديز",87],
+    ["فابريجاس",87],["راكيتيتش",84],["بوجبا",85]
+  ],
+  FW: [
+    ["بيليه",98],["مارادونا",97],["ميسي",94],["رونالدو البرازيلي",93],["كريستيانو رونالدو",93],
+    ["فان باستن",92],["رونالدينيو",91],["هنري",91],["مبابي",91],["ليفاندوفسكي",91],["نيمار",90],
+    ["بنزيما",90],["كاكا",90],["هالاند",90],["ديل بييرو",88],["دروجبا",88],["راؤول",88],
+    ["أجويرو",88],["سواريز",89],["صلاح",89]
+  ]
+};
+const usedPlayers = new Set();
+
+function pickPlayer(pos){
+  const options = POOL[pos].filter(p=>!usedPlayers.has(p[0]));
+  const list = options.length? options : POOL[pos]; // reuse if exhausted
+  const p = list[Math.floor(Math.random()*list.length)];
+  usedPlayers.add(p[0]);
+  return {name:p[0], rating:p[1], pos};
+}
+function pickHiddenPlayer(pos, excludeName){
+  const options = POOL[pos].filter(p=>p[0]!==excludeName);
+  const p = options[Math.floor(Math.random()*options.length)];
+  usedPlayers.add(p[0]);
+  return {name:p[0], rating:p[1], pos};
+}
+
+const MODES = {
+  eleven: {
+    title:"مزاد الـ11 لاعب", budget:200000000, totalLabel:11,
+    slots: ["GK","DF","DF","DF","DF","MF","MF","MF","FW","FW","FW"],
+    increments:[5000000,10000000,25000000,50000000]
+  },
+  five: {
+    title:"مزاد أفضل خماسي", budget:100000000, totalLabel:5,
+    slots: ["GK","DF","MF","MF","FW"],
+    increments:[2000000,5000000,10000000]
+  },
+  bench: {
+    title:"مزاد 11 + الدكة", budget:1000000000, totalLabel:18,
+    slots: ["GK","DF","DF","DF","DF","MF","MF","MF","FW","FW","FW","DF","MF","FW","GK","DF","MF","FW"],
+    increments:[10000000,25000000,50000000,100000000]
+  }
+};
+
+/* ============ STATE ============ */
+let myRole = null;       // 'host' | 'guest'
+let roomCode = null;
+let mode = null;
+let pollTimer = null;
+let localTimerTick = null;
+let lastSeenSlotIndex = -1;
+let pendingDecisionShown = false;
+
+function fmtMoney(n){
+  if(n>=1000000000) return (n/1000000000).toFixed(n%1000000000===0?0:1)+" مليار";
+  if(n>=1000000) return (n/1000000).toFixed(n%1000000===0?0:1)+" مليون";
+  return n.toLocaleString('ar-EG');
+}
+function genCode(){
+  const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let c="";
+  for(let i=0;i<5;i++) c+=chars[Math.floor(Math.random()*chars.length)];
+  return c;
+}
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* ============ STORAGE HELPERS ============ */
+async function readRoom(code){
+  try{
+    const r = await window.storage.get('room:'+code, true);
+    return r? JSON.parse(r.value) : null;
+  }catch(e){ return null; }
+}
+async function writeRoom(code, state){
+  try{
+    await window.storage.set('room:'+code, JSON.stringify(state), true);
+    return true;
+  }catch(e){ return false; }
+}
+
+/* ============ ROOM CREATION / JOIN ============ */
+document.querySelectorAll('.mode-card').forEach(card=>{
+  card.addEventListener('click',()=>{
+    mode = card.dataset.mode;
+    document.getElementById('lobby-mode-title').textContent = MODES[mode].title;
+    document.getElementById('lobby-choice').style.display='block';
+    document.getElementById('lobby-waiting').style.display='none';
+    document.getElementById('join-box').style.display='none';
+    document.getElementById('lobby-err').textContent='';
+    show('screen-lobby');
+  });
+});
+document.getElementById('lobby-back').addEventListener('click',()=>{
+  stopPolling();
+  show('screen-home');
+});
+document.getElementById('btn-show-join').addEventListener('click',()=>{
+  document.getElementById('join-box').style.display='block';
+});
+
+document.getElementById('btn-create-room').addEventListener('click', async ()=>{
+  const name = document.getElementById('input-name').value.trim();
+  if(!name){ document.getElementById('lobby-err').textContent='اكتب اسمك الأول'; return; }
+  myRole='host';
+  roomCode = genCode();
+  const cfg = MODES[mode];
+  const initState = {
+    mode, status:'waiting',
+    hostName:name, guestName:null,
+    budgetCap:cfg.budget,
+    slots:cfg.slots,
+    slotIndex:0,
+    hostSquad:[], guestSquad:[],
+    hostBudget:cfg.budget, guestBudget:cfg.budget,
+    auction:null,
+    log:[`${name} عمل الروم`],
+    finished:false
+  };
+  await writeRoom(roomCode, initState);
+  document.getElementById('display-room-code').textContent = roomCode;
+  document.getElementById('lobby-choice').style.display='none';
+  document.getElementById('lobby-waiting').style.display='block';
+  startLobbyPolling();
+});
+
+document.getElementById('btn-join-room').addEventListener('click', async ()=>{
+  const name = document.getElementById('input-name').value.trim();
+  const code = document.getElementById('input-code').value.trim().toUpperCase();
+  if(!name){ document.getElementById('lobby-err').textContent='اكتب اسمك الأول'; return; }
+  if(!code){ document.getElementById('lobby-err').textContent='اكتب كود الروم'; return; }
+  const state = await readRoom(code);
+  if(!state){ document.getElementById('lobby-err').textContent='الكود ده مش موجود'; return; }
+  if(state.guestName){ document.getElementById('lobby-err').textContent='الروم مكتمل بالفعل'; return; }
+  myRole='guest'; roomCode=code; mode=state.mode;
+  state.guestName = name;
+  state.log.push(`${name} دخل الروم`);
+  await writeRoom(roomCode, state);
+  startGamePolling();
+});
+
+function startLobbyPolling(){
+  clearInterval(pollTimer);
+  pollTimer = setInterval(async ()=>{
+    const state = await readRoom(roomCode);
+    if(!state) return;
+    if(state.guestName && !document.getElementById('btn-start-game').dataset.shown){
+      document.getElementById('waiting-text').textContent = `${state.guestName} دخل الروم! جاهز تبدأ`;
+      document.getElementById('btn-start-game').style.display='block';
+      document.getElementById('btn-start-game').dataset.shown='1';
+    }
+    if(state.status==='playing'){
+      startGamePolling();
+    }
+  }, 1200);
+}
+
+document.getElementById('btn-start-game').addEventListener('click', async ()=>{
+  const state = await readRoom(roomCode);
+  if(!state) return;
+  state.status='playing';
+  startNewAuction(state);
+  await writeRoom(roomCode, state);
+  startGamePolling();
+});
+
+document.getElementById('btn-exit').addEventListener('click', ()=>{
+  stopPolling();
+  show('screen-home');
+  location.reload();
+});
+
+/* ============ GAME LOGIC ============ */
+function startNewAuction(state){
+  const pos = state.slots[state.slotIndex];
+  const player = pickPlayer(pos);
+  state.auction = {
+    player, highBid:0, highBidder:null,
+    turn: (state.slotIndex % 2 === 0)? 'host':'guest',
+    deadline: Date.now() + 30000,
+    passedWithoutBid: null
+  };
+}
+
+function minBidFor(state){
+  const cfg = MODES[state.mode];
+  return state.auction.highBid===0 ? cfg.increments[0] : state.auction.highBid + cfg.increments[0];
+}
+
+async function submitBid(amount){
+  const state = await readRoom(roomCode);
+  if(!state || !state.auction) return;
+  const a = state.auction;
+  if(a.turn !== myRole) return; // not my turn
+  const myBudget = myRole==='host'? state.hostBudget : state.guestBudget;
+  if(amount > myBudget) return;
+  a.highBid = amount;
+  a.highBidder = myRole;
+  a.turn = myRole==='host'? 'guest':'host';
+  a.deadline = Date.now()+30000;
+  state.log.push(`${myRole==='host'?state.hostName:state.guestName} زايد بـ ${fmtMoney(amount)} على ${a.player.name}`);
+  await writeRoom(roomCode, state);
+}
+
+async function submitPass(){
+  const state = await readRoom(roomCode);
+  if(!state || !state.auction) return;
+  const a = state.auction;
+  if(a.turn !== myRole) return;
+  const otherRole = myRole==='host'?'guest':'host';
+  const otherName = myRole==='host'? state.guestName : state.hostName;
+  const myName = myRole==='host'? state.hostName : state.guestName;
+
+  if(a.highBid===0){
+    // no bid yet — pass turn once; if both passed, skip slot
+    if(a.passedWithoutBid===otherRole){
+      state.log.push(`محدش زايد على ${a.player.name} — اتلغى`);
+      state.slotIndex++;
+      finishSlotOrGame(state);
+    } else {
+      a.passedWithoutBid = myRole;
+      a.turn = otherRole;
+      a.deadline = Date.now()+30000;
+      state.log.push(`${myName} مزايدش على ${a.player.name}`);
+    }
+  } else {
+    // conceding — other player wins at highBid
+    state.log.push(`${myName} انسحب — ${otherName} خد ${a.player.name} بـ ${fmtMoney(a.highBid)}`);
+    await awardPlayer(state, a.highBidder, a.player, a.highBid);
+    return; // awardPlayer writes state
+  }
+  await writeRoom(roomCode, state);
+}
+
+async function awardPlayer(state, winnerRole, player, price){
+  // deduct budget, add to squad
+  if(winnerRole==='host'){ state.hostBudget -= price; state.hostSquad.push({...player, price}); }
+  else { state.guestBudget -= price; state.guestSquad.push({...player, price}); }
+  state.slotIndex++;
+  state.auction = null;
+  state.pendingDecision = null;
+  finishSlotOrGame(state);
+  await writeRoom(roomCode, state);
+}
+
+function finishSlotOrGame(state){
+  if(state.slotIndex >= state.slots.length){
+    state.status='finished';
+    state.finished = true;
+  } else {
+    startNewAuction(state);
+  }
+}
+
+// timeout watcher — either client can enforce if deadline passed
+async function checkTimeout(){
+  const state = await readRoom(roomCode);
+  if(!state || !state.auction || state.status!=='playing') return;
+  const a = state.auction;
+  if(Date.now() < a.deadline) return;
+  // whoever's turn it was gets treated as pass/withdraw — only act if it's plausible nobody else already handled it
+  const actingRole = a.turn;
+  if(a.highBid===0){
+    if(a.passedWithoutBid===((actingRole==='host')?'guest':'host')){
+      state.log.push(`الوقت خلص — ${a.player.name} اتلغى`);
+      state.slotIndex++;
+      finishSlotOrGame(state);
+      await writeRoom(roomCode, state);
+    } else {
+      a.passedWithoutBid = actingRole;
+      a.turn = actingRole==='host'?'guest':'host';
+      a.deadline = Date.now()+30000;
+      state.log.push(`الوقت خلص على ${actingRole==='host'?state.hostName:state.guestName}`);
+      await writeRoom(roomCode, state);
+    }
+  } else {
+    const winner = a.highBidder;
+    const winnerName = winner==='host'?state.hostName:state.guestName;
+    state.log.push(`الوقت خلص — ${winnerName} خد ${a.player.name} بـ ${fmtMoney(a.highBid)}`);
+    await awardPlayer(state, winner, a.player, a.highBid);
+  }
+}
+
+async function decidePlayer(takeIt){
+  const state = await readRoom(roomCode);
+  if(!state || !state.pendingDecision) return;
+  const pd = state.pendingDecision;
+  if(pd.role !== myRole) return;
+  if(!takeIt){
+    const hidden = pickHiddenPlayer(pd.player.pos, pd.player.name);
+    // replace last squad entry
+    const squad = pd.role==='host'? state.hostSquad : state.guestSquad;
+    squad[squad.length-1] = {...hidden, price: pd.price};
+  }
+  state.pendingDecision = null;
+  await writeRoom(roomCode, state);
+}
+
+/* ============ POLLING / RENDER ============ */
+function stopPolling(){
+  clearInterval(pollTimer); pollTimer=null;
+  clearInterval(localTimerTick); localTimerTick=null;
+}
+function startGamePolling(){
+  clearInterval(pollTimer);
+  show('screen-game');
+  renderLoop();
+  pollTimer = setInterval(renderLoop, 1000);
+}
+async function renderLoop(){
+  const state = await readRoom(roomCode);
+  if(!state) return;
+  if(state.status==='finished'){
+    renderResults(state);
+    return;
+  }
+  if(!state.auction && !state.pendingDecision){
+    return; // waiting for host to start
+  }
+  if(state.auction) checkTimeout();
+  renderGame(state);
+}
+
+function renderGame(state){
+  const cfg = MODES[state.mode];
+  document.getElementById('slot-progress').textContent = `السلوت ${Math.min(state.slotIndex+1,state.slots.length)} / ${state.slots.length}`;
+  document.getElementById('host-name').textContent = state.hostName;
+  document.getElementById('guest-name').textContent = state.guestName;
+  document.getElementById('host-budget').textContent = 'الرصيد: '+fmtMoney(state.hostBudget);
+  document.getElementById('guest-budget').textContent = 'الرصيد: '+fmtMoney(state.guestBudget);
+  document.getElementById('host-squad').innerHTML = state.hostSquad.map(p=>`<span class="mini-chip">${p.name}</span>`).join('');
+  document.getElementById('guest-squad').innerHTML = state.guestSquad.map(p=>`<span class="mini-chip">${p.name}</span>`).join('');
+
+  const a = state.auction;
+  document.getElementById('pitch-host').classList.toggle('turn-active', !!a && a.turn==='host');
+  document.getElementById('pitch-guest').classList.toggle('turn-active', !!a && a.turn==='guest');
+
+  if(state.pendingDecision){
+    document.getElementById('auc-player-name').textContent='-';
+    document.getElementById('auc-player-rating').textContent='';
+    document.getElementById('slot-pos-badge').textContent='قرار';
+    document.getElementById('auc-highbid').textContent='-';
+    document.getElementById('auc-highbidder').textContent='-';
+    document.getElementById('timer-bar').style.width='0%';
+    document.getElementById('turn-msg').textContent='في انتظار القرار…';
+    document.getElementById('bid-actions').innerHTML='';
+    document.getElementById('waiting-note').style.display = state.pendingDecision.role===myRole? 'none':'block';
+    maybeShowDecisionModal(state);
+    return;
+  }
+  document.getElementById('modal-overlay').classList.remove('active');
+  pendingDecisionShown=false;
+
+  if(!a) return;
+  document.getElementById('slot-pos-badge').textContent = posLabel(a.player.pos);
+  document.getElementById('auc-player-name').textContent = a.player.name;
+  document.getElementById('auc-player-rating').textContent = 'تقييم: '+a.player.rating;
+  document.getElementById('auc-highbid').textContent = a.highBid? fmtMoney(a.highBid) : 'لسه محدش زايد';
+  document.getElementById('auc-highbidder').textContent = a.highBidder? (a.highBidder==='host'?state.hostName:state.guestName) : '-';
+
+  const remain = Math.max(0, a.deadline - Date.now());
+  const pct = Math.max(0, Math.min(100, (remain/30000)*100));
+  const bar = document.getElementById('timer-bar');
+  bar.style.width = pct+'%';
+  bar.classList.toggle('danger', remain<8000);
+
+  const myTurn = a.turn===myRole;
+  document.getElementById('turn-msg').textContent = myTurn? '🔥 دورك أنت!' : `دور ${a.turn==='host'?state.hostName:state.guestName}…`;
+  document.getElementById('turn-msg').classList.toggle('mine', myTurn);
+  document.getElementById('waiting-note').style.display = myTurn? 'none':'block';
+
+  const actionsBox = document.getElementById('bid-actions');
+  if(myTurn){
+    const myBudget = myRole==='host'?state.hostBudget:state.guestBudget;
+    const base = a.highBid || 0;
+    let html='';
+    cfg.increments.forEach(inc=>{
+      const amt = base + inc;
+      const disabled = amt>myBudget;
+      html += `<button class="bid-btn" data-amt="${amt}" ${disabled?'disabled':''}>+${fmtMoney(inc)}</button>`;
+    });
+    actionsBox.innerHTML = html + `<button class="pass-btn" id="btn-pass">${a.highBid? 'انسحاب':'تخطي'}</button>`;
+    actionsBox.querySelectorAll('.bid-btn').forEach(b=>{
+      b.addEventListener('click', ()=>submitBid(parseInt(b.dataset.amt)));
+    });
+    document.getElementById('btn-pass').addEventListener('click', submitPass);
+  } else {
+    actionsBox.innerHTML='';
+  }
+
+  document.getElementById('log-box').innerHTML = state.log.slice(-8).reverse().map(l=>`<div>${l}</div>`).join('');
+}
+
+function maybeShowDecisionModal(state){
+  const pd = state.pendingDecision;
+  if(pd.role!==myRole) return;
+  document.getElementById('modal-title').textContent = `مبروك، خدت ${pd.player.name}!`;
+  document.getElementById('modal-text').textContent = `دفعت ${fmtMoney(pd.price)}. عايز تاخده فعلاً ولا تجرب حظك بلاعب خفي مفاجئ بنفس السعر؟`;
+  document.getElementById('modal-overlay').classList.add('active');
+}
+document.getElementById('modal-take').addEventListener('click', ()=>decidePlayer(true));
+document.getElementById('modal-hidden').addEventListener('click', ()=>decidePlayer(false));
+
+function posLabel(p){
+  return {GK:'حارس مرمى',DF:'مدافع',MF:'وسط',FW:'مهاجم'}[p]||p;
+}
+
+// wire awardPlayer to set pendingDecision instead of instantly finalizing
+const _origAward = awardPlayer;
+awardPlayer = async function(state, winnerRole, player, price){
+  if(winnerRole==='host'){ state.hostBudget -= price; state.hostSquad.push({...player, price}); }
+  else { state.guestBudget -= price; state.guestSquad.push({...player, price}); }
+  state.auction = null;
+  state.pendingDecision = {role:winnerRole, player, price};
+  await writeRoom(roomCode, state);
+};
+
+// once decision made, advance to next slot
+const _origDecide = decidePlayer;
+decidePlayer = async function(takeIt){
+  const state = await readRoom(roomCode);
+  if(!state || !state.pendingDecision) return;
+  const pd = state.pendingDecision;
+  if(pd.role !== myRole) return;
+  if(!takeIt){
+    const hidden = pickHiddenPlayer(pd.player.pos, pd.player.name);
+    const squad = pd.role==='host'? state.hostSquad : state.guestSquad;
+    squad[squad.length-1] = {...hidden, price: pd.price};
+    state.log.push(`${pd.role==='host'?state.hostName:state.guestName} استبدل اللاعب بـ ${hidden.name} المفاجئ!`);
+  }
+  state.pendingDecision = null;
+  state.slotIndex++;
+  finishSlotOrGame(state);
+  await writeRoom(roomCode, state);
+};
+
+/* ============ RESULTS ============ */
+function evaluateSquads(state){
+  const avg = arr => arr.length? arr.reduce((s,p)=>s+p.rating,0)/arr.length : 0;
+  const hostAvg = avg(state.hostSquad);
+  const guestAvg = avg(state.guestSquad);
+  const diff = Math.abs(hostAvg-guestAvg);
+  const hostWins = hostAvg>=guestAvg;
+  const winnerName = hostWins? state.hostName : state.guestName;
+  const goals = Math.min(5, Math.max(1, Math.round(diff/4)+1));
+  const loserGoals = Math.max(0, goals - Math.round(diff/6) - 1);
+  return {hostAvg,guestAvg,diff,winnerName,hostWins,score:`${goals}-${loserGoals}`};
+}
+function renderResults(state){
+  stopPolling();
+  show('screen-results');
+  const ev = evaluateSquads(state);
+  document.getElementById('winner-name').textContent = ev.diff<0.5? 'تعادل قوي!' : `${ev.winnerName} 🏆`;
+  const scoreLine = ev.diff<0.5
+    ? `الفريقين متقاربين جداً في المستوى، ممكن يخرجوا بتعادل مثير.`
+    : `الذكاء الاصطناعي متوقع نتيجة المباراة: ${ev.hostWins? state.hostName:state.guestName} ${ev.score} ${ev.hostWins? state.guestName:state.hostName}`;
+  document.getElementById('ai-text').innerHTML =
+    `متوسط تقييم تشكيلة ${state.hostName}: <b>${ev.hostAvg.toFixed(1)}</b><br>`+
+    `متوسط تقييم تشكيلة ${state.guestName}: <b>${ev.guestAvg.toFixed(1)}</b><br><br>`+
+    scoreLine;
+
+  const buildCol = (name, squad, budget, cap) => `
+    <div class="squad-col">
+      <h4>${name}</h4>
+      ${squad.map(p=>`<div class="row"><span>${p.name} (${posLabel(p.pos)})</span><span>${p.rating}</span></div>`).join('')}
+      <div class="row" style="margin-top:6px;color:#d4af37"><span>باقي الرصيد</span><span>${fmtMoney(budget)}</span></div>
+    </div>`;
+  document.getElementById('squads-final').innerHTML =
+    buildCol(state.hostName, state.hostSquad, state.hostBudget) +
+    buildCol(state.guestName, state.guestSquad, state.guestBudget);
+}
+document.getElementById('btn-new-game').addEventListener('click', ()=>location.reload());
+</script>
+</body>
+</html>
